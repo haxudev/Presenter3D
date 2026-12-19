@@ -1,0 +1,64 @@
+# Python environments, caches, and build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.whl
+*.tar.gz
+
+# .NET / WPF build & publish artifacts
+desktop/**/bin/
+desktop/**/obj/
+desktop/**/publish/
+*.user
+*.suo
+.vs/
+
+# Node / Web caches
+node_modules/
+npm-debug.log*
+
+# Personal 3D assets, recordings, renders, tracks, and local model weights
+*.glb
+*.gltf
+*.blend
+*.blend1
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.onnx
+*.onnx.data
+avatar-pack/
+sdk-output/
+out_demo/
+models/
+
+# Local secrets and environment overrides
+.env
+.env.*
+*.secret
+*.key
+*.pem
+*.local.yaml
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "presenter3d"
+version = "0.1.0"
+description = "Audio-driven 3D upper-body digital presenter SDK, CLI, headless renderer adapter, and real-time PCM streaming runtime."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Presenter3D Project" }
+]
+keywords = ["3d", "avatar", "lip-sync", "audio-driven", "gltf", "speech", "animation"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+  "Topic :: Multimedia :: Graphics :: 3D Modeling",
+]
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "soundfile>=0.12",
+  "pygltflib>=1.16",
+]
+
+[project.optional-dependencies]
+asr = [
+  "sherpa-onnx>=1.10",
+  "pypinyin>=0.51",
+]
+render = [
+  "pillow>=10.0",
+]
+dev = [
+  "pytest>=8.0",
+  "pillow>=10.0",
+  "build>=1.0",
+]
+
+[project.scripts]
+presenter3d = "presenter3d.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/presenter3d"]
+exclude = [
+  "*.glb",
+  "*.blend",
+  "*.wav",
+  "*.mp3",
+  "*.m4a",
+  "*.mp4",
+  "*.mov",
+  "*.onnx",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/presenter3d",
+  "tests",
+  "docs",
+  "examples",
+  "README.md",
+  "THIRD_PARTY_LICENSES.md",
+  "pyproject.toml",
+]
+exclude = [
+  "*.glb",
+  "*.blend",
+  "*.wav",
+  "*.mp3",
+  "*.m4a",
+  "*.mp4",
+  "*.mov",
+  "*.onnx",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

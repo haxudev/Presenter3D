@@ -1,0 +1,44 @@
+{
+  "cues": [
+    {
+      "kind": "expression",
+      "target": "smile",
+      "start_sample": 0,
+      "duration_samples": 48000,
+      "intensity": 0.75
+    },
+    {
+      "kind": "pose",
+      "target": "openPalm.R",
+      "start_sample": 28800,
+      "end_sample": 67200
+    },
+    {
+      "kind": "turn",
+      "direction": "right",
+      "start_sample": 28800,
+      "end_sample": 67200,
+      "intensity": 0.75
+    },
+    {
+      "kind": "gaze",
+      "direction": "right",
+      "start_sample": 28800,
+      "end_sample": 62400,
+      "intensity": 0.65
+    },
+    {
+      "kind": "emphasis",
+      "target": "beat",
+      "start_sample": 76800,
+      "duration_samples": 12000,
+      "intensity": 0.9
+    },
+    {
+      "kind": "pose",
+      "target": "fold",
+      "start_sample": 96000,
+      "end_sample": 108000
+    }
+  ]
+}
