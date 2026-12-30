@@ -37,6 +37,32 @@ Enabled when `presenter3d[asr]` (`sherpa-onnx` Apache-2.0 + `pypinyin` MIT) and 
 
 Whenever `mouthClose > 0.22`, `jawOpen`, `mouthFunnel`, `mouthPucker`, and `mouthUpperUp` smoothly retract (reaching `<= 0.02` at full closure `>= 0.70`), and manual `mouthSmile` cues attenuate cleanly so expressions never pry closed bilabial lips open.
 
+The order of operations matters for short stops. A vowel that starts immediately after a bilabial can overwrite its hold on the target grid. The offline track builder reserves the closure, applies it after vowel lookahead, then smooths the result. Its target duration includes one 24 fps frame and one attack time constant. The extension ends by the midpoint of the adjacent vowel so that the jaw can reopen. It never extends across a gap or into silence.
+
+## Reviewing a speaking close-up
+
+1. **Check the actual render clock.** Sample the interpolated tracks at frame centers. A peak in the analysis grid can fall between rendered frames. At a bilabial, look for a frame with `mouthClose >= 0.70` and retracted openers, then check that the next vowel releases. Check multiple frame phases when writing a regression test.
+2. **Edit the performance separately.** Keep the audio, rig, seed and camera fixed. Let a small gaze shift precede the turn, return the eyes to the listener, and save a nod for a stressed word. Review blinks at clause boundaries. With a custom rig, let the neck follow the head with a smaller, slower rotation. Avoid stacking a blink, brow lift and nod on every syllable.
+3. **Check the teeth in motion.** Parent the upper arch to the skull. Let the lips occlude the teeth as they close. Inspect a three-quarter view for depth along the arch, and compare the enamel in shadow with its appearance in an open vowel.
+4. **Isolate contour artifacts.** Scrub through the widest openings and small turns with a fixed crop. If a cheek notch disappears with a flat material, inspect UVs and texture padding along the hairline at multiple mip levels. If the notch remains, inspect skin weights and jaw morphs. Check under-chin shading across head turns before changing the face silhouette.
+
+For a two-second example at 16 kHz using the default rig, the eyes lead a small turn by 100 ms. Use `edit_cues` to make a second take and verify that the speech tracks still match.
+
+```python
+from presenter3d import edit_cues
+from presenter3d.schema import SPEECH_LIP_CHANNELS
+
+cues = [
+    dict(kind="gaze", direction="left", start_sample=4800, end_sample=9600, intensity=0.18),
+    dict(kind="turn", direction="left", start_sample=6400, end_sample=13600, intensity=0.09),
+    dict(kind="expression", target="browInnerUp", start_sample=8800, end_sample=14400, intensity=0.16),
+    dict(kind="nod", start_sample=20800, end_sample=25600, intensity=0.15),
+]
+take = edit_cues(base, cues)
+for channel in SPEECH_LIP_CHANNELS:
+    assert take.morph_tracks[channel].keyframes == base.morph_tracks[channel].keyframes
+```
+
 ## Optional Azure TTS Test-Fixture Helper (Isolated & Off by Default)
 
 `presenter3d.fixtures.azure_tts` is never imported by core modules, defaults to `enabled=False`, reads no private configs or intranet endpoints, never retries failed calls, and accepts only explicit caller-injected providers. Optional Azure Speech viseme offsets are converted to sample-position comparison JSON only and never fed into core lip-sync.

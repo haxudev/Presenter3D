@@ -159,7 +159,7 @@ def segments_to_lip_tracks(
 
     Applies:
       - Anticipatory lip rounding before ``round``/``pucker`` segments (~25 ms)
-      - Early bilabial pre-closure ramp (~20 ms) so 30 fps renders reliably capture closed-lip frames
+      - Early bilabial pre-closure (~20 ms) and a bounded hold at vowel onsets
       - Asymmetric attack/release smoothing (crisp closure & plosive release, smooth vowel blending)
       - Strict ``enforce_mouth_closure`` at every sample grid point
       - Exact zero-padded leading/trailing silence preservation
@@ -174,8 +174,13 @@ def segments_to_lip_tracks(
     raw = {ch: np.zeros(n_grid, dtype=np.float64) for ch in SPEECH_LIP_CHANNELS}
     raw["mouthClose"][:] = VISEME_TARGETS["silence"]["mouthClose"]
 
+    # Leave one attack time constant for the close filter in addition to a 24 fps frame.
+    close_attack_s = 0.014
+    hold_steps = int(np.ceil((1 / 24 + close_attack_s) * sample_rate / hop_samples))
+    protected = np.zeros(n_grid, dtype=bool)
+
     # Fill raw target grid from articulatory segments
-    for seg in segments:
+    for index, seg in enumerate(segments):
         if seg.end_sample <= seg.start_sample:
             continue
         amp = 0.55 + 0.55 * clamp(seg.energy, 0.0, 1.0)
@@ -187,14 +192,18 @@ def segments_to_lip_tracks(
         for ch in SPEECH_LIP_CHANNELS:
             raw[ch][i0:i1] = w[ch]
 
-        # Anticipatory bilabial pre-closure (~20ms) and minimum hold (>=36ms) for 30fps visibility
+        # Anticipate closure and reserve the start of an adjacent vowel if needed.
         if seg.viseme == "bilabial":
             pre_steps = max(1, int(round(20.0 / hop_ms)))
-            min_steps = max(2, int(round(36.0 / hop_ms)))
-            end_hold = min(n_grid, max(i1, i0 + min_steps))
-            raw["mouthClose"][i0:end_hold] = np.maximum(raw["mouthClose"][i0:end_hold], 0.95)
-            for ch in ("jawOpen", "mouthFunnel", "mouthPucker"):
-                raw[ch][i0:end_hold] = 0.0
+            if index + 1 < len(segments):
+                following = segments[index + 1]
+                if following.start_sample == seg.end_sample and following.viseme in (
+                    "open", "mid_open", "spread", "round", "pucker"
+                ):
+                    # Keep at least the second half of a short vowel available for release.
+                    midpoint = (following.start_sample + following.end_sample) // 2
+                    stop = int(np.searchsorted(grid_samples, midpoint))
+                    protected[i0:min(i0 + hold_steps, stop)] = True
             for k in range(1, pre_steps + 1):
                 idx = i0 - k
                 if idx >= 0:
@@ -212,11 +221,15 @@ def segments_to_lip_tracks(
                     raw["mouthFunnel"][idx] = max(raw["mouthFunnel"][idx], w["mouthFunnel"] * frac)
                     raw["mouthPucker"][idx] = max(raw["mouthPucker"][idx], w["mouthPucker"] * frac)
 
+    # Apply after all segment writes and vowel lookahead, before smoothing the release.
+    for ch in ("mouthClose", "jawOpen", "mouthFunnel", "mouthPucker", "mouthUpperUp"):
+        raw[ch][protected] = VISEME_TARGETS["bilabial"][ch]
+
     # Asymmetric attack/release coarticulation filter
     dt = hop_ms / 1000.0
     smoothed = {ch: np.zeros(n_grid, dtype=np.float64) for ch in SPEECH_LIP_CHANNELS}
     for ch in SPEECH_LIP_CHANNELS:
-        tau_attack = 0.014 if ch == "mouthClose" else 0.024
+        tau_attack = close_attack_s if ch == "mouthClose" else 0.024
         tau_release = 0.020 if ch == "mouthClose" else 0.048
         a_att = 1.0 - float(np.exp(-dt / tau_attack))
         a_rel = 1.0 - float(np.exp(-dt / tau_release))
