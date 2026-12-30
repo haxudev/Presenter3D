@@ -45,6 +45,11 @@ dev = [
   "build>=1.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/haxudev/Presenter3D"
+Repository = "https://github.com/haxudev/Presenter3D"
+Issues = "https://github.com/haxudev/Presenter3D/issues"
+
 [project.scripts]
 presenter3d = "presenter3d.cli:main"
 
@@ -67,6 +72,7 @@ include = [
   "tests",
   "docs",
   "examples",
+  "LICENSE",
   "README.md",
   "THIRD_PARTY_LICENSES.md",
   "pyproject.toml",

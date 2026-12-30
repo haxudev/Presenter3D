@@ -80,3 +80,7 @@ presenter3d stream-sim speech.wav --rig avatar-pack --chunk-ms 20 --out frames.n
 - [Speech & Articulatory Lip-Sync Design](docs/speech-lip-sync.md)
 - [Real-Time Streaming & Windows Overlay Guide](docs/realtime-and-window.md)
 - [Third-Party Dependencies & Licenses](THIRD_PARTY_LICENSES.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE). See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party dependencies and optional model notices.
