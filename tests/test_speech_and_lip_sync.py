@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from scipy.signal import butter, sosfilt
 
 from presenter3d import drive
-from presenter3d.schema import WordToken
+from presenter3d.schema import ArticulatorySegment, WordToken
 from presenter3d.speech.acoustic import INTERNAL_SR, extract_acoustic_frames
 from presenter3d.speech.g2p import english_word_to_slots, token_to_articulatory_slots
 from presenter3d.speech.sherpa_backend import align_optional_transcript
-from presenter3d.speech.visemes import enforce_mouth_closure
+from presenter3d.speech.visemes import enforce_mouth_closure, segments_to_lip_tracks
 
 
 def _synth_formant_vowel(f1: float, f2: float, f3: float, dur_s: float = 0.35, sr: int = INTERNAL_SR, f0: float = 150.0) -> np.ndarray:
@@ -92,6 +93,54 @@ def test_mouth_closure_invariant_pulls_back_openers_and_softens_smile():
     assert fixed["mouthFunnel"] <= 0.02
     assert fixed["mouthPucker"] <= 0.02
     assert fixed["mouthSmile"] < 0.45
+
+
+@pytest.mark.parametrize("vowel, opener", [("open", "jawOpen"), ("pucker", "mouthPucker")])
+@pytest.mark.parametrize("hop_ms", [5, 10])
+def test_short_bilabial_survives_vowel_onset(vowel, opener, hop_ms):
+    # A 12 ms closure starts off the analysis grid, between two voiced segments.
+    sr = 16000
+    start, end = 1632, 1824
+    segments = [
+        ArticulatorySegment(0, start, "open", "a", 1.0, 1.0),
+        ArticulatorySegment(start, end, "bilabial", "p", 1.0),
+        ArticulatorySegment(end, 4800, vowel, vowel, 1.0, 1.0),
+    ]
+    tracks = segments_to_lip_tracks(segments, sr, 4800, hop_ms=hop_ms)
+
+    # Check the interpolated result at different render phases, after keyframe compression.
+    for fps in (24, 30):
+        period = sr / fps
+        for offset in np.arange(0, period, sr / 1000):
+            frames = np.arange(start + offset, start + 0.08 * sr, period)
+            openers = ("jawOpen", "mouthFunnel", "mouthPucker", "mouthUpperUp")
+            assert any(
+                tracks["mouthClose"].evaluate(t) >= 0.70
+                and all(tracks[ch].evaluate(t) <= 0.02 for ch in openers)
+                for t in frames
+            )
+
+    # The hold must release in time for the following vowel.
+    assert tracks[opener].evaluate(start + 0.12 * sr) > 0.45
+    assert tracks["mouthClose"].evaluate(start + 0.12 * sr) < 0.05
+
+
+def test_bilabial_hold_stops_at_silence_and_clip_boundary():
+    stop = ArticulatorySegment(0, 160, "bilabial", "m", 1.0)
+    silence = ArticulatorySegment(160, 1600, "silence", "SIL", 1.0)
+    tracks = segments_to_lip_tracks([stop, silence], 16000, 1600)
+    assert tracks["mouthClose"].evaluate(640) < 0.73
+    assert tracks["jawOpen"].evaluate(640) == 0.0
+
+    # A short vowel still needs time to reopen the jaw before the next consonant.
+    short = ArticulatorySegment(160, 800, "open", "a", 1.0, 1.0)
+    final = ArticulatorySegment(800, 1600, "alveolar", "t", 1.0)
+    burst = segments_to_lip_tracks([stop, short, final], 16000, 1600)
+    assert burst["jawOpen"].evaluate(640) > 0.10
+
+    vowel = ArticulatorySegment(160, 231, "open", "a", 1.0)
+    clipped = segments_to_lip_tracks([stop, vowel], 16000, 231)
+    assert all(track.keyframes[-1][0] == 231 for track in clipped.values())
 
 
 def test_g2p_splits_mandarin_and_english_acronyms_into_subsyllabic_slots():
